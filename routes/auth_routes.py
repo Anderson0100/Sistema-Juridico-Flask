@@ -4,6 +4,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, sessio
 from werkzeug.security import check_password_hash
 
 from core.auth import login_required
+from core.security import senha_aceitavel
 from google_calendar import get_auth_url, save_token
 from models import Usuario
 
@@ -19,56 +20,41 @@ def index():
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        tipo = request.form["tipo"]
+        tipo = request.form.get("tipo", "")
+        senha = request.form.get("senha", "")
+        user = None
 
-        if tipo in ["admin", "advogado"]:
+        if tipo in {"admin", "advogado"}:
             user = Usuario.query.filter_by(
-                email=request.form["email"],
+                email=request.form.get("email", "").strip(),
                 tipo=tipo
             ).first()
-
-            if user and check_password_hash(user.senha, request.form["senha"]):
-                if not user.ativo:
-                    flash("Conta desativada pelo administrador", "danger")
-                    return redirect(url_for("auth.login"))
-
-                session.update({
-                    "usuario_id": user.id,
-                    "usuario_nome": user.nome,
-                    "usuario_tipo": user.tipo
-                })
-
-                if user.tipo == "admin":
-                    return redirect(url_for("admin.painel_admin"))
-
-                return redirect(url_for("adv.painel_advogado"))
-
-            flash("Login inválido", "danger")
-
         elif tipo == "cliente":
-            cpf = re.sub(r"\D", "", request.form["cpf"])
+            cpf = re.sub(r"\D", "", request.form.get("cpf", ""))
+            if len(cpf) == 11:
+                user = Usuario.query.filter_by(cpf=cpf, tipo="cliente").first()
 
-            user = Usuario.query.filter_by(
-                cpf=cpf,
-                data_nascimento=request.form["data_nascimento"],
-                tipo="cliente"
-            ).first()
+        if (user and user.ativo and user.senha and senha_aceitavel(senha)
+                and check_password_hash(user.senha, senha)):
+            session.clear()
+            session.update({
+                "usuario_id": user.id,
+                "usuario_nome": user.nome,
+                "usuario_tipo": user.tipo,
+            })
+            destino = {
+                "admin": "admin.painel_admin",
+                "advogado": "adv.painel_advogado",
+                "cliente": "painel_cliente",
+            }
+            return redirect(url_for(destino[tipo]))
 
-            if user:
-                session.update({
-                    "usuario_id": user.id,
-                    "usuario_nome": user.nome,
-                    "usuario_tipo": user.tipo
-                })
-
-                return redirect(url_for("painel_cliente"))
-
-            flash("Dados inválidos", "danger")
+        flash("Login inválido", "danger")
 
     return render_template("login.html")
 
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("auth.login"))

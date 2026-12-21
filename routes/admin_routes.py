@@ -6,6 +6,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, sessio
 from werkzeug.security import generate_password_hash
 
 from core.auth import login_required
+from core.security import senha_aceitavel
 from models import (
     Usuario,
     Processo,
@@ -190,8 +191,8 @@ def admin_alterar_senha_advogado(id):
         senha = request.form.get("senha", "")
         confirmar_senha = request.form.get("confirmar_senha", "")
 
-        if not senha:
-            flash("Informe a nova senha.", "danger")
+        if not senha_aceitavel(senha):
+            flash("Use uma senha de 12 a 128 caracteres.", "danger")
             return redirect(url_for("admin.admin_alterar_senha_advogado", id=id))
 
         if senha != confirmar_senha:
@@ -556,7 +557,11 @@ def admin_excluir_recado(id):
 def admin_novo_advogado():
     nome = request.form["nome"]
     email = request.form["email"].strip().lower()
-    senha = generate_password_hash(request.form["senha"])
+    senha_bruta = request.form.get("senha", "")
+    if not senha_aceitavel(senha_bruta):
+        flash("Use uma senha de 12 a 128 caracteres.", "danger")
+        return redirect(url_for("admin.painel_admin"))
+    senha = generate_password_hash(senha_bruta)
 
     if Usuario.query.filter_by(email=email).first():
         flash("Já existe um advogado com esse email.", "danger")

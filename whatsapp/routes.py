@@ -1,4 +1,7 @@
+import os
+
 from flask import request, session, abort
+from core.security import webhook_autorizado
 
 from app import app, csrf
 from core.auth import login_required
@@ -42,8 +45,13 @@ from whatsapp.menu import (
 @app.route("/webhook/whatsapp", methods=["POST"])
 @csrf.exempt
 def webhook_whatsapp():
-    body = request.get_json(silent=True) or {}
-    print("Recebido:", body)
+    if not webhook_autorizado(
+        os.getenv("WHATSAPP_WEBHOOK_TOKEN"), request.headers.get("X-Webhook-Token")
+    ):
+        abort(403)
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        abort(400)
 
     try:
         event = body.get("event", "")
@@ -54,7 +62,7 @@ def webhook_whatsapp():
 
         evento_id = extrair_evento_id(data)
         if evento_ja_processado(evento_id):
-            print(f"Evento duplicado ignorado: {evento_id}")
+            print("Evento duplicado ignorado")
             return "ok", 200
 
         key_data = data.get("key", {}) or {}
@@ -105,23 +113,20 @@ def webhook_whatsapp():
         numero = limpar_numero(remote_jid.replace("@s.whatsapp.net", "").replace("@lid", ""))
 
         if numero_ignorado_pela_ia(numero):
-            print(f"IA ignorada para numero cadastrado: {numero}")
+            print("IA ignorada para número cadastrado")
             return "ok", 200
 
-        print("NUMERO:", numero)
-        print("MENSAGEM:", mensagem)
-        print("TIPO_MSG:", tipo_msg)
 
         sessao = obter_sessao(numero)
 
         if esta_em_modo_humano(numero) or sessao.get("modo_humano"):
-            print(f"IA bloqueada para {numero} - atendimento humano ativo")
+            print("Atendimento humano ativo")
             return "ok", 200
 
         mensagem_lower = normalizar_texto(mensagem)
 
         if eh_encerramento_curto(mensagem):
-            print(f"Mensagem curta ignorada: {mensagem_lower}")
+            print("Mensagem curta ignorada")
             return "ok", 200
 
         contexto = buscar_contexto_cliente(numero, mensagem) or {}
@@ -607,7 +612,7 @@ def webhook_whatsapp():
             try:
                 resposta = responder_cliente(mensagem, contexto_seguro)
             except Exception as e:
-                print("Erro ao responder_cliente em outras_duvidas:", e)
+                print("Erro ao gerar resposta")
                 resposta = ""
 
             mensagem_normalizada = normalizar_texto(mensagem)
@@ -675,7 +680,7 @@ def webhook_whatsapp():
 
     except Exception as e:
         import traceback
-        print("ERRO NO WEBHOOK:", repr(e))
+        print("Erro no processamento do webhook")
         traceback.print_exc()
 
     return "ok", 200

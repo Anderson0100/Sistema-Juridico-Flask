@@ -1,5 +1,6 @@
 from functools import wraps
 from flask import session, redirect, url_for, flash
+from core.security import sessao_valida
 
 
 def login_required(tipo=None):
@@ -7,6 +8,14 @@ def login_required(tipo=None):
         @wraps(f)
         def wrap(*args, **kwargs):
             if "usuario_id" not in session:
+                return redirect(url_for("auth.login"))
+
+            from models import Usuario
+            from services.db import db
+
+            usuario = db.session.get(Usuario, session["usuario_id"])
+            if not sessao_valida(usuario, session.get("usuario_tipo")):
+                session.clear()
                 return redirect(url_for("auth.login"))
 
             if tipo and session.get("usuario_tipo") != tipo:

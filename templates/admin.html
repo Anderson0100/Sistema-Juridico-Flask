@@ -273,7 +273,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input name="nome" placeholder="Nome" required />
   <input name="email" placeholder="Email" required />
-  <input name="senha" placeholder="Senha inicial" required />
+  <input type="password" name="senha" placeholder="Senha inicial (mín. 12)" minlength="12" maxlength="128" required autocomplete="new-password" />
   <button class="btn">Criar Advogado</button>
 </form>
 

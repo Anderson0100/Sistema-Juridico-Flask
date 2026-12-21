@@ -56,3 +56,10 @@ docker-data/
 # Backup
 *.bak
 *.tmp
+
+# Credenciais locais e ambiente
+.env.*
+!.env.example
+token_google_*.json
+instance/
+.venv/

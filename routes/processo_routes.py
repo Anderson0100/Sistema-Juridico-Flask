@@ -7,6 +7,7 @@ from werkzeug.utils import secure_filename
 
 from app import app
 from core.auth import login_required, pode_editar_processo, pode_ver_processo
+from core.security import cliente_do_advogado
 from models import *
 from services.db import db
 from services.monitor import verificar_nova_movimentacao
@@ -202,13 +203,17 @@ def processos_advogado():
 @login_required('advogado')
 def novo_processo():
     if request.method == 'POST':
+        cliente_id = request.form.get("cliente_id", type=int)
+        cliente = db.session.get(Usuario, cliente_id) if cliente_id else None
+        if not cliente_do_advogado(cliente, session["usuario_id"]):
+            abort(403)
 
         processo = Processo(
             numero=request.form['numero'],
             status=request.form['status'],
             prioridade=request.form['prioridade'],
             descricao=request.form['observacoes'],
-            cliente_id=int(request.form['cliente_id']),
+            cliente_id=cliente.id,
             advogado_id=session['usuario_id'],
             criado_por=session['usuario_id']
         )
