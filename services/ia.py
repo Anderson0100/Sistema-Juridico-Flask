@@ -3,7 +3,7 @@
 from openai import OpenAI
 import os
 
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+# O cliente é criado apenas durante uma chamada explicitamente habilitada.
 
 
 # ==========================
@@ -47,6 +47,9 @@ def responder_cliente(mensagem, contexto=None):
     """
 
     try:
+        if os.getenv("ENABLE_WHATSAPP_AI", "false").lower() != "true" or not os.getenv("OPENAI_API_KEY"):
+            return "A equipe do escritório poderá verificar sua solicitação."
+        client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
         contexto_texto = ""
 
         if contexto:
@@ -90,7 +93,7 @@ Se não tiver certeza, diga que precisa de verificação da equipe.
         return resposta
 
     except Exception as e:
-        print("Erro na IA:", e)
+        print("Erro na IA")
 
         return (
             "No momento não consegui gerar uma resposta com segurança.\n"

@@ -1,45 +1,36 @@
-version: "3.8"
-
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: evolution_postgres
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres123
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?configure POSTGRES_PASSWORD}
       POSTGRES_DB: evolution
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
 
   redis:
     image: redis:7-alpine
-    container_name: evolution_redis
-    restart: always
-    command: redis-server --appendonly yes
-    ports:
-      - "6379:6379"
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?configure REDIS_PASSWORD}"]
 
   evolution:
     image: evoapicloud/evolution-api:v2.3.6
-    container_name: evolution_api
-    restart: always
+    restart: unless-stopped
     depends_on:
       - postgres
       - redis
     environment:
-      - SERVER_TYPE=http
-      - SERVER_PORT=8080
-      - DATABASE_PROVIDER=postgresql
-      - DATABASE_CONNECTION_URI=postgresql://postgres:postgres123@postgres:5432/evolution?schema=public
-      - CACHE_REDIS_ENABLED=true
-      - CACHE_REDIS_URI=redis://redis:6379
-      - AUTHENTICATION_API_KEY=123456
-      - TZ=America/Sao_Paulo
+      SERVER_TYPE: http
+      SERVER_PORT: 8080
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${POSTGRES_PASSWORD:?configure POSTGRES_PASSWORD}@postgres:5432/evolution
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: redis://:${REDIS_PASSWORD:?configure REDIS_PASSWORD}@redis:6379/6
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?configure EVOLUTION_API_KEY}
+      TZ: America/Sao_Paulo
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
 volumes:
   postgres_data:

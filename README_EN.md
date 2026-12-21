@@ -52,41 +52,23 @@ Sistema-Juridico-Flask/
 │   └── js/
 └── uploads/
 
-## 🔐 Environment Variables
+## Local demonstration only
 
-Create a .env file in the project root:
+This legacy portfolio project is not a production system. Use fictional data only.
+Refer to the [Portuguese README](README.md) for the complete setup, architecture and security limitations.
 
-SECRET_KEY=your_secret_key
-DATABASE_URL=mysql+pymysql://user:password@localhost/database_name
-GOOGLE_CLIENT_ID=your_client_id
-GOOGLE_CLIENT_SECRET=your_client_secret
+Copy `.env.example` to `.env` and enter a randomly generated `SECRET_KEY`.
+Keep external integrations off, use disposable SQLite and run:
 
+```bash
+python -m pip install -r requirements.txt
+flask --app app init-demo
+flask --app app run --host 127.0.0.1
+python -m unittest discover -s tests -v
+```
 
-The .env file is ignored by Git for security reasons.
-
-## 🧪 How to run locally
-1️⃣ Clone the repository
-git clone https://github.com/Anderson0100/Sistema-Juridico-Flask.git
-cd Sistema-Juridico-Flask
-
-2️⃣ Create virtual environment
-python -m venv venv
-venv\Scripts\activate
-
-3️⃣ Install dependencies
-pip install -r requirements.txt
-
-4️⃣ Configure .env
-
-Create your .env file with your credentials.
-
-5️⃣ Run the server
-python app.py
-
-
-Access:
-
-http://127.0.0.1:5000
+Demo accounts use randomly generated passwords. The demo command never deletes existing data.
+CI checks changes without deploying. Existing credentials in Git history must not be reused.
 
 ## 🎯 Project Goal
 
@@ -102,7 +84,7 @@ MVC architecture
 
 Relational database
 
-Production-ready structure
+Development and demonstration structure
 
 ## 👨‍💻 Author
 

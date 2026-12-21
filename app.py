@@ -18,11 +18,11 @@ csrf = CSRFProtect()
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL não foi carregado do .env")
 
-if not SECRET_KEY:
-    raise RuntimeError("SECRET_KEY nao foi carregado do .env")
+if not SECRET_KEY or len(SECRET_KEY) < 32:
+    raise RuntimeError("SECRET_KEY deve ter pelo menos 32 caracteres aleatórios")
 
-SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
-ENABLE_SCHEDULER = os.getenv("ENABLE_SCHEDULER", "true").lower() == "true"
+SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "true").lower() == "true"
+ENABLE_SCHEDULER = os.getenv("ENABLE_SCHEDULER", "false").lower() == "true"
 FLASK_DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
 
 app.config["SECRET_KEY"] = SECRET_KEY

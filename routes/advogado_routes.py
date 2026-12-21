@@ -5,6 +5,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, sessio
 from werkzeug.security import generate_password_hash
 
 from core.auth import login_required
+from core.security import senha_aceitavel
 from google_calendar import get_calendar_service
 from models import (
     Usuario,
@@ -62,7 +63,10 @@ def novo_cliente():
             flash("Já existe um cliente com esse CPF", "danger")
             return redirect(url_for("adv.novo_cliente"))
 
-        senha_temp = "123456"
+        senha_temp = request.form.get("senha", "")
+        if not senha_aceitavel(senha_temp):
+            flash("Use uma senha de 12 a 128 caracteres.", "danger")
+            return redirect(url_for("adv.novo_cliente"))
 
         cliente = Usuario(
             nome=request.form["nome"],
@@ -78,7 +82,7 @@ def novo_cliente():
         db.session.add(cliente)
         db.session.commit()
 
-        flash(f"Cliente criado! Senha inicial: {senha_temp}", "success")
+        flash("Cliente criado com sucesso.", "success")
         return redirect(url_for("adv.clientes_advogado"))
 
     return render_template("cliente_novo.html")

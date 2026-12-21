@@ -1,101 +1,58 @@
-import os
+"""Comandos locais de demonstração (nenhum endpoint HTTP de manutenção)."""
+import secrets
 
-from flask import abort, redirect, url_for
+import click
 from werkzeug.security import generate_password_hash
 
 from app import app
-from models import Usuario, Processo, ProcessoHistorico, Prazo
+from models import Usuario, Processo
 from services.db import db
-from utils.phone import normalizar_telefone_brasil
-
-from datetime import datetime as dt, timedelta
+from core.security import senha_aceitavel
 
 
-@app.route("/seed")
-def seed():
-    if os.getenv("ALLOW_SEED", "").lower() != "true":
-        abort(404)
-
-    db.drop_all()
+@app.cli.command("init-demo")
+def init_demo():
+    """Cria três contas fictícias em um banco SQLite vazio, sem apagar dados."""
+    if db.engine.url.get_backend_name() != "sqlite":
+        raise click.ClickException("Use exclusivamente um banco SQLite descartável.")
+    if db.engine.url.database in (None, "", ":memory:"):
+        raise click.ClickException("Use um arquivo SQLite de demonstração.")
     db.create_all()
+    if Usuario.query.first() is not None or Processo.query.first() is not None:
+        raise click.ClickException("O banco não está vazio; nenhum registro foi substituído.")
 
-    admin = Usuario(
-        nome="Administrador",
-        email="admin@teste.com",
-        senha=generate_password_hash("123456"),
-        tipo="admin"
-    )
-
-    adv1 = Usuario(nome="Dr João", email="joao@adv.com", senha=generate_password_hash("123456"), tipo="advogado")
-    adv2 = Usuario(nome="Dra Maria", email="maria@adv.com", senha=generate_password_hash("123456"), tipo="advogado")
-    adv3 = Usuario(nome="Dr Pedro", email="pedro@adv.com", senha=generate_password_hash("123456"), tipo="advogado")
-
-    db.session.add_all([admin, adv1, adv2, adv3])
+    credenciais = {tipo: secrets.token_urlsafe(24) for tipo in ("admin", "advogado", "cliente")}
+    admin = Usuario(nome="Admin Demo", email="admin@example.invalid",
+                    tipo="admin", senha=generate_password_hash(credenciais["admin"]))
+    advogado = Usuario(nome="Advogado Demo", email="advogado@example.invalid",
+                       tipo="advogado", senha=generate_password_hash(credenciais["advogado"]))
+    db.session.add_all([admin, advogado])
+    db.session.flush()
+    cliente = Usuario(nome="Cliente Demo", cpf="00000000000", tipo="cliente",
+                      advogado_id=advogado.id,
+                      senha=generate_password_hash(credenciais["cliente"]))
+    db.session.add(cliente)
+    db.session.flush()
+    db.session.add(Processo(numero="DEMO-001", descricao="Processo fictício",
+                            cliente_id=cliente.id, advogado_id=advogado.id,
+                            criado_por=advogado.id))
     db.session.commit()
+    click.echo("Contas de demonstração. Guarde as senhas localmente; não compartilhe.")
+    click.echo(f"Admin: admin@example.invalid | {credenciais['admin']}")
+    click.echo(f"Advogado: advogado@example.invalid | {credenciais['advogado']}")
+    click.echo(f"Cliente: CPF 00000000000 | {credenciais['cliente']}")
 
-    advogados = [adv1, adv2, adv3]
-    clientes = []
 
-    for i in range(1, 11):
-        if i <= 4:
-            advogado = adv1
-        elif i <= 7:
-            advogado = adv2
-        else:
-            advogado = adv3
-
-        cliente = Usuario(
-            nome=f"Cliente {i}",
-            cpf=f"10000000{i}",
-            data_nascimento="1990-01-01",
-            telefone=normalizar_telefone_brasil(f"87952800{i:02d}"),
-            tipo="cliente",
-            advogado_id=advogado.id
-        )
-        clientes.append(cliente)
-
-    db.session.add_all(clientes)
+@app.cli.command("reset-password")
+@click.argument("usuario_id", type=int)
+@click.password_option(confirmation_prompt=True)
+def reset_password(usuario_id, password):
+    """Redefine uma senha localmente; não envia credenciais pela rede."""
+    if not senha_aceitavel(password):
+        raise click.ClickException("Use uma senha de 12 a 128 caracteres.")
+    usuario = db.session.get(Usuario, usuario_id)
+    if usuario is None:
+        raise click.ClickException("Usuário não encontrado.")
+    usuario.senha = generate_password_hash(password)
     db.session.commit()
-
-    processos = []
-
-    for i, cliente in enumerate(clientes):
-        advogado = advogados[i % 3]
-
-        processo = Processo(
-            numero=f"2025.000{i+1}",
-            status="Em andamento" if i < 7 else "Concluído",
-            prioridade="Urgente" if i in [1, 4, 7] else "Normal",
-            cliente_id=cliente.id,
-            advogado_id=advogado.id,
-            criado_por=advogado.id,
-            descricao="Processo de teste"
-        )
-
-        if i < 4:
-            processo.data_audiencia = (dt.now() + timedelta(days=i + 1)).strftime("%Y-%m-%d")
-            processo.hora_audiencia = "10:00"
-
-        db.session.add(processo)
-        db.session.commit()
-        processos.append(processo)
-
-        db.session.add(ProcessoHistorico(
-            processo_id=processo.id,
-            usuario_id=advogado.id,
-            acao="Processo criado"
-        ))
-
-    for i, p in enumerate(processos):
-        if i % 2 == 0:
-            prazo = Prazo(
-                titulo=f"Prazo do processo {p.numero}",
-                descricao="Prazo legal",
-                data_vencimento=(dt.now() + timedelta(days=i + 2)).date(),
-                processo_id=p.id
-            )
-            db.session.add(prazo)
-
-    db.session.commit()
-
-    return "🔥 Sistema populado com sucesso! Agora teste como Admin, Advogado e Cliente."
+    click.echo("Senha atualizada.")

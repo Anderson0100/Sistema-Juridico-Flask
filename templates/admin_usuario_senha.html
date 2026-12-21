@@ -12,10 +12,10 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
   <label>Nova senha</label>
-  <input type="password" name="senha" required>
+  <input type="password" name="senha" minlength="12" maxlength="128" required autocomplete="new-password">
 
   <label>Confirmar nova senha</label>
-  <input type="password" name="confirmar_senha" required>
+  <input type="password" name="confirmar_senha" minlength="12" maxlength="128" required autocomplete="new-password">
 
   <button class="btn" type="submit">Alterar senha</button>
   <a class="btn btn-secondary" href="{{ url_for('admin.admin_usuarios') }}">Cancelar</a>
